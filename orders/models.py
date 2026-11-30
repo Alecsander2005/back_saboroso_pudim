@@ -61,6 +61,11 @@ class Order(models.Model):
         blank=True
     )
 
+    address_cep = models.CharField(
+        max_length=9,
+        blank=True
+    )
+
     address_rua = models.CharField(
         max_length=255,
         blank=True

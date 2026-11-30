@@ -1,10 +1,12 @@
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 
 from products.models import Product, ProductSize
 from store.models import StoreSettings
+from .viacep import lookup_cep
 
 from .models import Order, OrderItem, OrderStatusHistory
 
@@ -85,6 +87,7 @@ class OrderSerializer(
             "delivery_date",
             "delivery_method",
             "address",
+            "address_cep",
             "address_rua",
             "address_bairro",
             "address_numero",
@@ -140,6 +143,7 @@ class OrderCreateSerializer(
             "delivery_date",
             "delivery_method",
             "address",
+            "address_cep",
             "address_rua",
             "address_bairro",
             "address_numero",
@@ -150,6 +154,7 @@ class OrderCreateSerializer(
 
         extra_kwargs = {
             "address": {"required": False, "allow_blank": True, "allow_null": True},
+            "address_cep": {"required": False, "allow_blank": True, "allow_null": True},
             "address_rua": {"required": False, "allow_blank": True, "allow_null": True},
             "address_bairro": {"required": False, "allow_blank": True, "allow_null": True},
             "address_numero": {"required": False, "allow_blank": True, "allow_null": True},
@@ -172,7 +177,45 @@ class OrderCreateSerializer(
             "delivery_method"
         )
 
+        settings = StoreSettings.objects.first()
+        if (
+            settings
+            and settings.periodo_fechamento_inicio
+            and settings.periodo_fechamento_fim
+            and settings.periodo_fechamento_inicio
+            <= timezone.localdate()
+            <= settings.periodo_fechamento_fim
+        ):
+            raise serializers.ValidationError({
+                "detail": (
+                    "A loja não está recebendo pedidos durante "
+                    "o período de pausa programado."
+                )
+            })
+
         if delivery_method == "entrega":
+            cep = attrs.get("address_cep")
+            if cep and not all(
+                attrs.get(field)
+                for field in (
+                    "address_rua",
+                    "address_bairro",
+                )
+            ):
+                endereco_cep = lookup_cep(cep)
+                attrs["address_cep"] = endereco_cep["cep"]
+                attrs["address_rua"] = (
+                    attrs.get("address_rua")
+                    or endereco_cep["logradouro"]
+                )
+                attrs["address_bairro"] = (
+                    attrs.get("address_bairro")
+                    or endereco_cep["bairro"]
+                )
+                attrs["address_complemento"] = (
+                    attrs.get("address_complemento")
+                    or endereco_cep["complemento"]
+                )
 
             address = attrs.get("address")
             rua = attrs.get("address_rua")
@@ -185,11 +228,14 @@ class OrderCreateSerializer(
                 })
         elif delivery_method == "retirada":
             attrs["address"] = ""
+            attrs["address_cep"] = ""
             attrs["address_rua"] = ""
             attrs["address_bairro"] = ""
             attrs["address_numero"] = ""
             attrs["address_complemento"] = ""
             attrs["address_referencia"] = ""
+
+        attrs["address_cep"] = attrs.get("address_cep") or ""
 
         return attrs
 

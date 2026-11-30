@@ -16,6 +16,7 @@ from .serializers import (
     OrderStatusHistorySerializer,
     OrderStatusUpdateSerializer
 )  
+from .viacep import lookup_cep
 
 
 class OrderViewSet(
@@ -43,7 +44,7 @@ class OrderViewSet(
 
     def get_permissions(self):
 
-        if self.action == "create":
+        if self.action in ("create", "lookup_cep"):
             return [
                 permissions.AllowAny()
             ]
@@ -71,6 +72,17 @@ class OrderViewSet(
         return Response(
             response_serializer.data,
             status=status.HTTP_201_CREATED,
+        )
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="cep",
+        permission_classes=[permissions.AllowAny],
+    )
+    def lookup_cep(self, request):
+        return Response(
+            lookup_cep(request.query_params.get("cep", ""))
         )
 
     def get_queryset(self):

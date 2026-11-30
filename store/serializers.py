@@ -21,6 +21,8 @@ class StoreSettingsSerializer(
             "loja_aberta",
             "horario_abertura",
             "horario_fechamento",
+            "periodo_fechamento_inicio",
+            "periodo_fechamento_fim",
             "updated_at",
         ]
 
@@ -37,6 +39,34 @@ class StoreSettingsSerializer(
             )
 
         return value
+
+    def validate(self, attrs):
+        inicio = attrs.get(
+            "periodo_fechamento_inicio",
+            getattr(self.instance, "periodo_fechamento_inicio", None),
+        )
+        fim = attrs.get(
+            "periodo_fechamento_fim",
+            getattr(self.instance, "periodo_fechamento_fim", None),
+        )
+
+        if (inicio is None) != (fim is None):
+            raise serializers.ValidationError({
+                "periodo_fechamento_fim": (
+                    "Informe as duas datas do período de pausa "
+                    "ou deixe ambas vazias."
+                )
+            })
+
+        if inicio and fim and inicio > fim:
+            raise serializers.ValidationError({
+                "periodo_fechamento_fim": (
+                    "A data final deve ser igual ou posterior "
+                    "à data inicial."
+                )
+            })
+
+        return attrs
 
     def validate_pedido_minimo(self, value):
 

@@ -182,6 +182,7 @@ function normalizeOrder(order) {
     delivery_date: order.delivery_date,
     delivery_method: order.delivery_method,
     address: order.address,
+    address_cep: order.address_cep,
     address_rua: order.address_rua,
     address_bairro: order.address_bairro,
     address_numero: order.address_numero,
@@ -362,7 +363,21 @@ function fillSettings() {
   $("setDeliveryTime").value = s.tempo_entrega ?? s.delivery_time ?? "";
   $("setMinimumOrder").value = s.pedido_minimo ?? s.minimum_order ?? 0;
   $("setStoreOpen").checked = s.loja_aberta ?? s.store_open ?? true;
-  $("storeStatusText").textContent = $("setStoreOpen").checked ? "Loja aberta" : "Loja fechada";
+  $("setClosureStart").value = s.periodo_fechamento_inicio || "";
+  $("setClosureEnd").value = s.periodo_fechamento_fim || "";
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+  ].join("-");
+  const isPaused = s.periodo_fechamento_inicio
+    && s.periodo_fechamento_fim
+    && s.periodo_fechamento_inicio <= today
+    && today <= s.periodo_fechamento_fim;
+  $("storeStatusText").textContent = isPaused
+    ? "Loja pausada"
+    : $("setStoreOpen").checked ? "Loja aberta" : "Loja fechada";
 }
 
 function renderUsers() {
@@ -405,7 +420,8 @@ async function openOrder(id) {
       <div class="detail-box"><small>DATA DO PEDIDO</small><strong>${order.created_at ? new Date(order.created_at).toLocaleString("pt-BR") : "-"}</strong></div>
       <div class="detail-box"><small>DATA DE ENTREGA</small><strong>${esc(order.delivery_date || "-")}</strong></div>
       <div class="detail-box"><small>MÉTODO</small><strong>${order.delivery_method==="entrega"?"Entrega":"Retirada"}</strong></div>
-      <div class="detail-box"><small>ENDEREÇO</small><strong>${esc([order.address_rua,order.address_numero,order.address_bairro,order.address_complemento].filter(Boolean).join(", ") || order.address || "-")}</strong></div>
+      <div class="detail-box"><small>CEP</small><strong>${esc(order.address_cep || "-")}</strong></div>
+      <div class="detail-box"><small>ENDEREÇO</small><strong>${esc([order.address_rua,order.address_numero,order.address_complemento,order.address_bairro].filter(Boolean).join(", ") || order.address || "-")}</strong></div>
       <div class="detail-box"><small>TOTAL</small><strong>${money(order.total)}</strong></div>
     </div>
     <div class="order-items">
@@ -536,7 +552,9 @@ async function saveSettings() {
     address:$("setAddress").value,
     taxa_entrega:Number($("setDeliveryFee").value||0),
     pedido_minimo:Number($("setMinimumOrder").value||0),
-    loja_aberta:$("setStoreOpen").checked
+    loja_aberta:$("setStoreOpen").checked,
+    periodo_fechamento_inicio:$("setClosureStart").value || null,
+    periodo_fechamento_fim:$("setClosureEnd").value || null
   };
 
   try {

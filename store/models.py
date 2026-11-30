@@ -57,6 +57,16 @@ class StoreSettings(models.Model):
         blank=True
     )
 
+    periodo_fechamento_inicio = models.DateField(
+        null=True,
+        blank=True
+    )
+
+    periodo_fechamento_fim = models.DateField(
+        null=True,
+        blank=True
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )
