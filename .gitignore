@@ -40,6 +40,9 @@ db.sqlite3
 /media
 /staticfiles
 
+# Documentação gerada
+/docs
+
 # =========================
 # Node.js
 # =========================

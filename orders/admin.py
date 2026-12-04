@@ -20,6 +20,7 @@ class OrderItemInline(admin.TabularInline):
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
         "id",
+        "tracking_code",
         "customer_name",
         "customer_whatsapp",
         "delivery_method",
@@ -36,6 +37,7 @@ class OrderAdmin(admin.ModelAdmin):
     )
 
     search_fields = (
+        "tracking_code",
         "customer_name",
         "customer_email",
         "customer_whatsapp",

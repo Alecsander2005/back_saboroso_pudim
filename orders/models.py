@@ -1,5 +1,12 @@
-from django.db import models
+import secrets
+
 from django.conf import settings
+from django.db import IntegrityError, models, transaction
+
+
+def generate_order_tracking_code():
+    characters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    return "".join(secrets.choice(characters) for _ in range(6))
 
 
 class Order(models.Model):
@@ -34,6 +41,12 @@ class Order(models.Model):
         null = True,
         blank = True
         )
+
+    tracking_code = models.CharField(
+        max_length=6,
+        unique=True,
+        editable=False,
+    )
 
     customer_name = models.CharField(
         max_length=255
@@ -122,8 +135,26 @@ class Order(models.Model):
         verbose_name = "Pedido"
         verbose_name_plural = "Pedidos"
 
+    def save(self, *args, **kwargs):
+        if self.tracking_code:
+            return super().save(*args, **kwargs)
+
+        for _ in range(10):
+            self.tracking_code = generate_order_tracking_code()
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                if not Order.objects.filter(
+                    tracking_code=self.tracking_code
+                ).exists():
+                    raise
+
+        self.tracking_code = ""
+        raise RuntimeError("Não foi possível gerar um código único para o pedido.")
+
     def __str__(self):
-        return f"Pedido #{self.id} - {self.customer_name}"
+        return f"Pedido #{self.tracking_code} - {self.customer_name}"
 
 class OrderStatusHistory(models.Model):
     

@@ -80,6 +80,7 @@ class OrderSerializer(
 
         fields = [
             "id",
+            "tracking_code",
             "user",
             "customer_name",
             "customer_email",
@@ -104,6 +105,7 @@ class OrderSerializer(
 
         read_only_fields = [
             "id",
+            "tracking_code",
             "user",
             "delivery_fee",
             "total",
@@ -178,20 +180,43 @@ class OrderCreateSerializer(
         )
 
         settings = StoreSettings.objects.first()
+        delivery_date = attrs.get("delivery_date")
+        today = timezone.localdate()
+
+        if delivery_date and delivery_date < today:
+            raise serializers.ValidationError({
+                "delivery_date": "A data de entrega não pode estar no passado."
+            })
+
         if (
             settings
             and settings.periodo_fechamento_inicio
             and settings.periodo_fechamento_fim
-            and settings.periodo_fechamento_inicio
-            <= timezone.localdate()
-            <= settings.periodo_fechamento_fim
         ):
-            raise serializers.ValidationError({
-                "detail": (
-                    "A loja não está recebendo pedidos durante "
-                    "o período de pausa programado."
-                )
-            })
+            if (
+                settings.periodo_fechamento_inicio
+                <= today
+                <= settings.periodo_fechamento_fim
+            ):
+                raise serializers.ValidationError({
+                    "detail": (
+                        "A loja não está recebendo pedidos durante "
+                        "o período de pausa programado."
+                    )
+                })
+
+            if (
+                delivery_date
+                and settings.periodo_fechamento_inicio
+                <= delivery_date
+                <= settings.periodo_fechamento_fim
+            ):
+                raise serializers.ValidationError({
+                    "delivery_date": (
+                        "A data de entrega está dentro do período "
+                        "de pausa programado."
+                    )
+                })
 
         if delivery_method == "entrega":
             cep = attrs.get("address_cep")

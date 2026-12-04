@@ -44,7 +44,7 @@ class OrderViewSet(
 
     def get_permissions(self):
 
-        if self.action in ("create", "lookup_cep"):
+        if self.action in ("create", "lookup_cep", "track"):
             return [
                 permissions.AllowAny()
             ]
@@ -84,6 +84,44 @@ class OrderViewSet(
         return Response(
             lookup_cep(request.query_params.get("cep", ""))
         )
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="track",
+        permission_classes=[permissions.AllowAny],
+    )
+    def track(self, request):
+        tracking_code = request.query_params.get("code", "").upper()
+        if (
+            len(tracking_code) != 6
+            or not tracking_code.isascii()
+            or not tracking_code.isalnum()
+        ):
+            return Response(
+                {
+                    "detail": (
+                        "Informe um código de pedido válido com "
+                        "6 caracteres alfanuméricos."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            order = Order.objects.get(tracking_code=tracking_code)
+        except Order.DoesNotExist:
+            return Response(
+                {"detail": "Pedido não encontrado."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response({
+            "tracking_code": order.tracking_code,
+            "status": order.status,
+            "delivery_date": order.delivery_date,
+            "updated_at": order.updated_at,
+        })
 
     def get_queryset(self):
 
