@@ -176,6 +176,7 @@ async function loadUsers() {
 function normalizeOrder(order) {
   return {
     id: order.id,
+    tracking_code: order.tracking_code,
     name: order.name ?? order.customer_name ?? "",
     email: order.email ?? order.customer_email ?? "",
     whatsapp: order.whatsapp ?? order.customer_whatsapp ?? "",
@@ -244,7 +245,7 @@ function renderOrders() {
   const date = $("orderDateFilter")?.value || "";
 
   const orders = state.orders.map(normalizeOrder).filter(o => {
-    const hay = `${o.id} ${o.name} ${o.email} ${o.whatsapp}`.toLowerCase();
+    const hay = `${o.id} ${o.tracking_code} ${o.name} ${o.email} ${o.whatsapp}`.toLowerCase();
     const createdDate = o.created_at ? new Date(o.created_at).toISOString().slice(0,10) : "";
     return (!search || hay.includes(search))
       && (!status || o.status === status)
@@ -415,6 +416,7 @@ async function openOrder(id) {
   $("orderDetails").innerHTML = `
     <div class="detail-grid">
       <div class="detail-box"><small>CLIENTE</small><strong>${esc(order.name)}</strong></div>
+      <div class="detail-box"><small>${order.status==="entregue"?"CÓDIGO DE RASTREIO (INATIVO)":"CÓDIGO DE RASTREIO"}</small><strong>${esc(order.tracking_code || "-")}</strong></div>
       <div class="detail-box"><small>WHATSAPP</small><strong>${esc(order.whatsapp)}</strong></div>
       <div class="detail-box"><small>E-MAIL</small><strong>${esc(order.email)}</strong></div>
       <div class="detail-box"><small>DATA DO PEDIDO</small><strong>${order.created_at ? new Date(order.created_at).toLocaleString("pt-BR") : "-"}</strong></div>

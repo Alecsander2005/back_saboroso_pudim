@@ -12,6 +12,7 @@ from .models import Order, OrderStatusHistory
 from .serializers import (
     OrderCreateSerializer,
     OrderSerializer,
+    OrderTrackingSerializer,
     OrderAdminUpdateSerializer,
     OrderStatusHistorySerializer,
     OrderStatusUpdateSerializer
@@ -109,19 +110,19 @@ class OrderViewSet(
             )
 
         try:
-            order = Order.objects.get(tracking_code=tracking_code)
+            order = (
+                Order.objects
+                .prefetch_related("items", "status_history")
+                .exclude(status="entregue")
+                .get(tracking_code=tracking_code)
+            )
         except Order.DoesNotExist:
             return Response(
                 {"detail": "Pedido não encontrado."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        return Response({
-            "tracking_code": order.tracking_code,
-            "status": order.status,
-            "delivery_date": order.delivery_date,
-            "updated_at": order.updated_at,
-        })
+        return Response(OrderTrackingSerializer(order).data)
 
     def get_queryset(self):
 

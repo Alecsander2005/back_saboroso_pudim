@@ -62,6 +62,56 @@ class OrderStatusHistorySerializer(serializers.ModelSerializer):
         return obj.changed_by.get_full_name()
 
 
+class OrderTrackingItemSerializer(serializers.ModelSerializer):
+    subtotal = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    class Meta:
+        model = OrderItem
+        fields = [
+            "product_name",
+            "size",
+            "quantity",
+            "price",
+            "subtotal",
+        ]
+        read_only_fields = fields
+
+
+class OrderTrackingStatusHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrderStatusHistory
+        fields = ["status", "created_at"]
+        read_only_fields = fields
+
+
+class OrderTrackingSerializer(serializers.ModelSerializer):
+    items = OrderTrackingItemSerializer(many=True, read_only=True)
+    status_history = OrderTrackingStatusHistorySerializer(
+        many=True,
+        read_only=True,
+    )
+
+    class Meta:
+        model = Order
+        fields = [
+            "tracking_code",
+            "status",
+            "delivery_method",
+            "delivery_date",
+            "delivery_fee",
+            "total",
+            "items",
+            "status_history",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
 class OrderSerializer(
     serializers.ModelSerializer
 ):

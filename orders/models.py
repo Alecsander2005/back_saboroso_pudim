@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.db import IntegrityError, models, transaction
+from django.db.models import Q
 
 
 def generate_order_tracking_code():
@@ -44,7 +45,6 @@ class Order(models.Model):
 
     tracking_code = models.CharField(
         max_length=6,
-        unique=True,
         editable=False,
     )
 
@@ -134,6 +134,13 @@ class Order(models.Model):
         ordering = ["-created_at"]
         verbose_name = "Pedido"
         verbose_name_plural = "Pedidos"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tracking_code"],
+                condition=~Q(status="entregue"),
+                name="unique_active_order_tracking_code",
+            )
+        ]
 
     def save(self, *args, **kwargs):
         if self.tracking_code:
@@ -147,7 +154,7 @@ class Order(models.Model):
             except IntegrityError:
                 if not Order.objects.filter(
                     tracking_code=self.tracking_code
-                ).exists():
+                    ).exclude(status="entregue").exists():
                     raise
 
         self.tracking_code = ""

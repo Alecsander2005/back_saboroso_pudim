@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from store.models import StoreSettings
 
-from .models import Order
+from .models import Order, OrderItem, OrderStatusHistory
 from .serializers import OrderCreateSerializer
 from .viacep import lookup_cep
 
@@ -114,6 +114,18 @@ class OrderCreateSerializerTests(TestCase):
             customer_name="Cliente",
             customer_whatsapp="11999999999",
             delivery_method="retirada",
+            total="12.50",
+        )
+        OrderItem.objects.create(
+            order=order,
+            product_name="Pudim de Café",
+            size="500g",
+            quantity=1,
+            price="12.50",
+        )
+        OrderStatusHistory.objects.create(
+            order=order,
+            status="pendente",
         )
 
         response = APIClient().get(
@@ -125,7 +137,70 @@ class OrderCreateSerializerTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["tracking_code"], order.tracking_code)
         self.assertEqual(response.data["status"], "pendente")
+        self.assertEqual(response.data["delivery_method"], "retirada")
+        self.assertEqual(response.data["total"], "12.50")
+        item = response.data["items"][0]
+        self.assertEqual(item["product_name"], "Pudim de Café")
+        self.assertEqual(item["size"], "500g")
+        self.assertEqual(item["quantity"], 1)
+        self.assertEqual(item["price"], "12.50")
+        self.assertEqual(item["subtotal"], "12.50")
+        self.assertEqual(response.json()["items"][0]["subtotal"], "12.50")
+        self.assertEqual(
+            response.data["status_history"][0]["status"],
+            "pendente",
+        )
         self.assertNotIn("customer_name", response.data)
+
+    @patch(
+        "orders.models.generate_order_tracking_code",
+        return_value="A1B2C3",
+    )
+    def test_tracking_code_stops_working_when_order_is_delivered(self, generate_code):
+        order = Order.objects.create(
+            customer_name="Cliente",
+            customer_whatsapp="11999999999",
+            delivery_method="retirada",
+        )
+        order.status = "entregue"
+        order.save(update_fields=["status"])
+
+        response = APIClient().get(
+            "/api/orders/orders/track/",
+            {"code": "A1B2C3"},
+            secure=True,
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    @patch(
+        "orders.models.generate_order_tracking_code",
+        side_effect=["A1B2C3", "A1B2C3"],
+    )
+    def test_tracking_code_can_be_reused_after_delivery(self, generate_code):
+        delivered_order = Order.objects.create(
+            customer_name="Cliente 1",
+            customer_whatsapp="11999999999",
+            delivery_method="retirada",
+        )
+        delivered_order.status = "entregue"
+        delivered_order.save(update_fields=["status"])
+
+        active_order = Order.objects.create(
+            customer_name="Cliente 2",
+            customer_whatsapp="11888888888",
+            delivery_method="retirada",
+        )
+
+        self.assertEqual(active_order.tracking_code, "A1B2C3")
+        self.assertEqual(generate_code.call_count, 2)
+        response = APIClient().get(
+            "/api/orders/orders/track/",
+            {"code": active_order.tracking_code},
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "pendente")
 
     @patch(
         "orders.serializers.lookup_cep",
